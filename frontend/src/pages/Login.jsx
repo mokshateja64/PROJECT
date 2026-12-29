@@ -7,8 +7,11 @@ import toast from 'react-hot-toast';
 import axios from 'axios';
 import loginBackground from '../assets/login-background.png';
 
+const AUTH_API = 'http://localhost:5000/api/auth';
+
 const Login = () => {
   const [isLogin, setIsLogin] = useState(true);
+  const [isReset, setIsReset] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -32,18 +35,29 @@ const Login = () => {
     
     try {
       if (challenge) {
+        if (isReset) {
+          await axios.post(`${AUTH_API}/reset-password`, {
+            email: challenge.email, challenge_id: challenge.challenge_id, otp, password,
+          });
+          restart();
+          toast.success('Password updated. Sign in with your new password.');
+          return;
+        }
         const user = await verifyOtp(challenge, otp);
         toast.success(challenge.purpose === 'signup' ? 'Email verified! Your account is ready.' : `Welcome back, ${user.name}!`);
         navigate(user.role === 'admin' ? '/admin' : '/');
       } else {
-        const nextChallenge = isLogin
-          ? await login(email, password)
-          : (await axios.post('http://localhost:5000/api/auth/signup', { email, password, name })).data;
+        const nextChallenge = isReset
+          ? (await axios.post(`${AUTH_API}/forgot-password`, { email })).data
+          : isLogin
+            ? await login(email, password)
+            : (await axios.post(`${AUTH_API}/signup`, { email, password, name })).data;
         setChallenge(nextChallenge);
         setResendSeconds(nextChallenge.resend_after);
         setPassword('');
         setOtp('');
-        toast.success('Verification code sent to your email.');
+        if (isReset) toast(nextChallenge.msg);
+        else toast.success('Verification code sent to your email.');
       }
     } catch (err) {
       toast.error(err.response?.data?.msg || 'Authentication failed');
@@ -55,14 +69,17 @@ const Login = () => {
   const handleResend = async () => {
     setIsLoading(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/resend-otp', {
-        email: challenge.email,
-        challenge_id: challenge.challenge_id,
-      });
+      const res = isReset
+        ? await axios.post(`${AUTH_API}/forgot-password`, { email: challenge.email })
+        : await axios.post(`${AUTH_API}/resend-otp`, {
+          email: challenge.email,
+          challenge_id: challenge.challenge_id,
+        });
       setChallenge(res.data);
       setOtp('');
       setResendSeconds(res.data.resend_after);
-      toast.success('A new verification code has been sent.');
+      if (isReset) toast(res.data.msg);
+      else toast.success('A new verification code has been sent.');
     } catch (err) {
       toast.error(err.response?.data?.msg || 'Unable to resend the code.');
     } finally {
@@ -71,6 +88,7 @@ const Login = () => {
   };
 
   const restart = () => {
+    setIsReset(false);
     setChallenge(null);
     setOtp('');
     setPassword('');
@@ -88,7 +106,7 @@ const Login = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden border border-white/50 z-10"
+        className="w-full max-w-md bg-white/60 backdrop-blur-sm rounded-3xl shadow-2xl overflow-hidden border border-white/60 z-10"
       >
         <div className="p-10">
           <div className="flex justify-center mb-8">
@@ -98,18 +116,30 @@ const Login = () => {
           </div>
           
           <h2 className="text-3xl font-extrabold text-center text-gray-900 mb-2">
-            {challenge ? 'Verify your email' : isLogin ? 'Welcome Back' : 'Create Account'}
+            {isReset ? 'Reset your password' : challenge ? 'Verify your email' : isLogin ? 'Welcome Back' : 'Create Account'}
           </h2>
-          <p className="text-center text-gray-500 mb-8">
-            {challenge ? `Enter the six-digit code sent to ${challenge.email}. It expires in 5 minutes.` : isLogin ? 'Enter your credentials to access your account' : 'Sign up for a secure shopping experience'}
+          <p className="text-center text-gray-800 mb-8">
+            {isReset
+              ? challenge
+                ? 'Enter the six-digit reset code and choose a new password. The code expires in 5 minutes.'
+                : 'Enter the email address you use to sign in.'
+              : challenge ? `Enter the six-digit code sent to ${challenge.email}. It expires in 5 minutes.` : isLogin ? 'Enter your credentials to access your account' : 'Sign up for a secure shopping experience'}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {challenge ? (
-              <div>
-                <label htmlFor="otp" className="block text-sm font-semibold text-gray-700 mb-2">Verification code</label>
-                <input id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="[0-9]{6}" maxLength={6} value={otp} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-center text-2xl font-semibold tracking-[0.45em] focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="000000" />
-              </div>
+              <>
+                <div>
+                  <label htmlFor="otp" className="block text-sm font-semibold text-gray-900 mb-2">{isReset ? 'Reset code' : 'Verification code'}</label>
+                  <input id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="[0-9]{6}" maxLength={6} value={otp} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} className="block w-full rounded-xl border border-white/70 bg-white/65 px-4 py-3 text-center text-2xl font-semibold tracking-[0.45em] focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="000000" />
+                </div>
+                {isReset && (
+                  <div>
+                    <label htmlFor="new-password" className="block text-sm font-semibold text-gray-900 mb-2">New password</label>
+                    <input id="new-password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} className="block w-full px-4 py-3 bg-white/65 border border-white/70 rounded-xl text-gray-900 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="At least 8 characters" />
+                  </div>
+                )}
+              </>
             ) : (
             <>
             <AnimatePresence mode="popLayout">
@@ -121,14 +151,14 @@ const Login = () => {
                   className="relative"
                 >
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <User className="h-5 w-5 text-gray-400" />
+                    <User className="h-5 w-5 text-gray-600" />
                   </div>
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="block w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                    className="block w-full pl-11 pr-4 py-3 bg-white/65 border border-white/70 rounded-xl text-gray-900 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                     placeholder="Full Name"
                   />
                 </motion.div>
@@ -137,21 +167,21 @@ const Login = () => {
 
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-gray-400" />
+                <Mail className="h-5 w-5 text-gray-600" />
               </div>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="block w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                className="block w-full pl-11 pr-4 py-3 bg-white/65 border border-white/70 rounded-xl text-gray-900 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 placeholder="Email address"
               />
             </div>
 
-            <div className="relative">
+            {!isReset && <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-gray-400" />
+                <Lock className="h-5 w-5 text-gray-600" />
               </div>
               <input
                 type="password"
@@ -159,10 +189,15 @@ const Login = () => {
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="block w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                className="block w-full pl-11 pr-4 py-3 bg-white/65 border border-white/70 rounded-xl text-gray-900 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 placeholder="Password (at least 8 characters)"
               />
-            </div>
+            </div>}
+            {isLogin && !isReset && (
+              <div className="text-right">
+                <button type="button" disabled={isLoading} onClick={() => { setPassword(''); setIsReset(true); }} className="text-sm font-semibold text-blue-900 hover:underline">Forgot password?</button>
+              </div>
+            )}
             </>
             )}
 
@@ -175,7 +210,7 @@ const Login = () => {
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
                 <>
-                  {challenge ? 'Verify & Sign In' : isLogin ? 'Send Login Code' : 'Create Account'}
+                  {isReset ? (challenge ? 'Update Password' : 'Send Reset Code') : challenge ? 'Verify & Sign In' : isLogin ? 'Send Login Code' : 'Create Account'}
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -185,18 +220,20 @@ const Login = () => {
           <div className="mt-8 text-center">
             {challenge ? (
               <div className="space-y-3 text-sm">
-                <button type="button" disabled={isLoading || resendSeconds > 0} onClick={handleResend} className="font-semibold text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline">
+                <button type="button" disabled={isLoading || resendSeconds > 0} onClick={handleResend} className="font-semibold text-blue-900 hover:underline disabled:text-gray-700 disabled:no-underline">
                   {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
                 </button>
-                <div><button type="button" disabled={isLoading} onClick={restart} className="text-gray-600 hover:underline">Use a different email or start again</button></div>
+                <div><button type="button" disabled={isLoading} onClick={restart} className="text-gray-800 hover:underline">{isReset ? 'Back to sign in' : 'Use a different email or start again'}</button></div>
               </div>
+            ) : isReset ? (
+              <button type="button" disabled={isLoading} onClick={restart} className="text-sm font-semibold text-blue-900 hover:underline">Back to sign in</button>
             ) : (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-800">
               {isLogin ? "Don't have an account?" : "Already have an account?"}{' '}
               <button 
                 disabled={isLoading}
                 onClick={() => { setIsLogin(!isLogin); setEmail(''); setPassword(''); setName(''); }}
-                className="font-bold text-blue-600 hover:text-blue-500 hover:underline transition-all"
+                className="font-bold text-blue-900 hover:underline transition-all"
               >
                 {isLogin ? "Sign up" : "Sign in"}
               </button>

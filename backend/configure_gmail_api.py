@@ -25,14 +25,20 @@ def main():
     if not client_path.is_file():
         raise SystemExit('OAuth client JSON was not found. Download the Desktop app credentials from Google Cloud.')
 
+    stage = 'starting Google authorization'
     try:
         flow = InstalledAppFlow.from_client_secrets_file(str(client_path), SCOPES, autogenerate_code_verifier=True)
+        stage = 'exchanging Google consent for credentials'
         credentials = flow.run_local_server(
             host='127.0.0.1', port=0, access_type='offline', prompt='consent',
-            success_message='Gmail authorization completed. You can close this page and return to the setup window.',
+            authorization_prompt_message=None,
+            timeout_seconds=600,
+            success_message='Google returned your consent. Check the setup window to confirm that the Gmail connection was saved.',
         )
+        stage = 'checking the refresh token'
         if not credentials.refresh_token:
             raise RuntimeError('No refresh token was returned')
+        stage = 'verifying the authorized Gmail address'
         with AuthorizedSession(credentials) as session:
             response = session.get('https://openidconnect.googleapis.com/v1/userinfo', timeout=20)
             response.raise_for_status()
@@ -40,8 +46,8 @@ def main():
         sender = profile.get('email')
         if not sender or not profile.get('email_verified'):
             raise RuntimeError('The sender email could not be verified')
-    except Exception:
-        raise SystemExit('Google authorization did not finish. Confirm the Gmail API is enabled, the OAuth client is a Desktop app, and your account is a test user.') from None
+    except Exception as error:
+        raise SystemExit(f'Gmail setup stopped while {stage} ({type(error).__name__}).') from None
 
     settings_path = BACKEND_DIR / '.env'
     settings_path.touch(exist_ok=True)

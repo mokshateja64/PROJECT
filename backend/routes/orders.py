@@ -21,7 +21,7 @@ from razorpay_gateway import (
     GatewayError, PAYMENT_ID, api_request, gateway_mode,
     payment_belongs, payment_matches, settings as payment_settings, signature_matches,
 )
-from direct_upi import direct_checkout_response, submit_reference
+from direct_upi import cancel_payment, direct_checkout_response, submit_reference
 from upi_payment_flow import assert_gateway_config, gateway_checkout_response, mark_captured, reconcile_payment
 
 orders_bp = Blueprint('orders', __name__)
@@ -103,7 +103,7 @@ def create_order():
         quantity = item.get('quantity')
         if not ObjectId.is_valid(product_id) or type(quantity) is not int or quantity <= 0:
             return jsonify({'msg': 'Invalid product or quantity.'}), 400
-        product = mongo.db.products.find_one({'_id': ObjectId(product_id)})
+        product = mongo.db.products.find_one({'_id': ObjectId(product_id)}, {'image_data': 0})
         if not product:
             return jsonify({'msg': 'A product in your cart is unavailable.'}), 400
         price = Decimal(str(product['price']))
@@ -299,7 +299,7 @@ def create_order():
 def get_order_history():
     user_id = get_jwt_identity()
     
-    orders = list(mongo.db.orders.find({"user_id": user_id}).sort("created_at", -1))
+    orders = list(mongo.db.orders.find({"user_id": user_id, "status": {"$ne": "cancelled"}}).sort("created_at", -1))
     return jsonify(orders), 200
 
 
@@ -395,3 +395,9 @@ def razorpay_webhook():
 @jwt_required()
 def submit_upi_reference(order_id):
     return submit_reference(order_id)
+
+
+@orders_bp.route('/<order_id>/cancel-payment', methods=['POST'])
+@jwt_required()
+def cancel_order_payment(order_id):
+    return cancel_payment(order_id)

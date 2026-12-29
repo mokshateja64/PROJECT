@@ -15,8 +15,7 @@ const Checkout = () => {
   const { token, user } = useAuth();
   const navigate = useNavigate();
   
-  const [shipping, setShipping] = useState('123 Main St, New York, NY');
-  const [billing, setBilling] = useState('123 Main St, New York, NY');
+  const [billing, setBilling] = useState('');
   const [selectedPayment, setPayment] = useState('credit_card');
   const [cardDetails, setCardDetails] = useState(EMPTY_CARD_DETAILS);
   const [device, setDevice] = useState('desktop');
@@ -41,6 +40,8 @@ const Checkout = () => {
   const total = itemsTotalINR(cart);
   const cashOnDeliveryAvailable = total <= 5000;
   const payment = !cashOnDeliveryAvailable && selectedPayment === 'cash_on_delivery' ? 'credit_card' : selectedPayment;
+  const usesAadhaar = proofType === 'aadhaar' || (proofType === 'pan' && supportingProofType === 'aadhaar');
+  const address = billing.trim();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,8 +71,8 @@ const Checkout = () => {
         payment_method: payment,
         checkout_attempt_id: checkoutAttemptId,
         ...(payment === 'credit_card' ? { credit_card: cardDetails } : {}),
-        shipping_address: shipping,
-        billing_address: billing,
+        shipping_address: address,
+        billing_address: address,
         address_proof_type: proofType,
         supporting_proof_type: supportingProofType,
         device_info: device,
@@ -186,18 +187,20 @@ const Checkout = () => {
       <h1 className="text-2xl font-bold mb-6">Checkout</h1>
       <form onSubmit={handleSubmit}>
         <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Shipping Address</label>
-          <input required className="w-full border rounded p-2" value={shipping} onChange={e => setShipping(e.target.value)} />
-        </div>
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Billing Address {payment === 'credit_card' ? '(must match your card address)' : '(Change to trigger fraud rule)'}</label>
-          <input required className="w-full border rounded p-2" value={billing} onChange={e => setBilling(e.target.value)} />
+          <label htmlFor="billing" className="block text-sm font-medium mb-1">Billing Address</label>
+          <textarea id="billing" required rows={2} className="w-full border rounded p-2" value={billing} onChange={e => {
+            setBilling(e.target.value);
+            setErrorMessage('');
+          }} aria-describedby="billing-format" />
+          <p id="billing-format" className="mt-1 text-sm text-gray-600">
+            Your order will be delivered to this address. {usesAadhaar && 'Include the village or city, full state name, and six-digit PIN code in any order. Separate address lines with commas or line breaks.'}
+          </p>
         </div>
         <fieldset className="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
           <legend className="flex items-center gap-2 px-1 font-semibold text-gray-900">
             <ShieldCheck className="h-5 w-5 text-blue-600" /> Address Proof
           </legend>
-          <p className="mb-3 text-sm text-gray-600">Upload a document with your full shipping address printed in English. The address must match before payment can proceed.</p>
+          <p className="mb-3 text-sm text-gray-600">{usesAadhaar ? 'Your village or city, state, and PIN code must match the English details on your Aadhaar.' : 'Upload a document with your full shipping address printed in English. The address must match before payment can proceed.'}</p>
           <label htmlFor="proof-type" className="block text-sm font-medium mb-1">Document type</label>
           <select id="proof-type" className="w-full rounded border bg-white p-2 mb-2" value={proofType} onChange={e => setProofType(e.target.value)} disabled={status === 'submitting'}>
             <option value="aadhaar">Aadhaar (address side)</option>

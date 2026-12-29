@@ -35,18 +35,16 @@ const ProductModal = ({ product, onClose }) => {
           <h2 className="text-3xl font-extrabold text-gray-900 mb-2">{product.name}</h2>
           <div className="text-3xl font-black text-blue-600 mb-4">{formatRupees(itemPriceINR(product))}</div>
           
-          <div className="flex items-center gap-2 mb-6">
+          {product.rating != null && <div className="flex items-center gap-2 mb-6">
             <div className="flex items-center text-yellow-400">
               {[...Array(5)].map((_, i) => (
-                <Star key={i} className={`w-5 h-5 ${i < Math.floor(product.rating || 4.5) ? 'fill-current' : 'text-gray-300'}`} />
+                <Star key={i} className={`w-5 h-5 ${i < Math.floor(product.rating) ? 'fill-current' : 'text-gray-300'}`} />
               ))}
             </div>
-            <span className="text-gray-500 font-medium">{product.rating || 4.5} Rating</span>
-          </div>
+            <span className="text-gray-500 font-medium">{product.rating} Rating</span>
+          </div>}
 
-          <p className="text-gray-600 leading-relaxed mb-8">
-            {product.description || "Premium quality product designed for excellence and durability. Perfect for your everyday needs with top-tier performance and stylish aesthetics."}
-          </p>
+          {product.description && <p className="text-gray-600 leading-relaxed mb-8">{product.description}</p>}
 
           <div className="mt-auto">
             <div className="flex items-center gap-4 mb-4">
@@ -98,9 +96,9 @@ const ProductCard = ({ product, onClick }) => {
           alt={product.name} 
           className="w-full h-56 object-cover transform transition-transform duration-500 group-hover:scale-110" 
         />
-        <div className="absolute top-3 left-3 flex items-center gap-1 bg-gray-900/80 backdrop-blur text-white px-2 py-1 rounded-full text-xs font-semibold">
-          <Star className="w-3 h-3 fill-current text-yellow-400" /> {product.rating || 4.5}
-        </div>
+        {product.rating != null && <div className="absolute top-3 left-3 flex items-center gap-1 bg-gray-900/80 backdrop-blur text-white px-2 py-1 rounded-full text-xs font-semibold">
+          <Star className="w-3 h-3 fill-current text-yellow-400" /> {product.rating}
+        </div>}
       </div>
       
       <div className="p-5 flex flex-col flex-1">

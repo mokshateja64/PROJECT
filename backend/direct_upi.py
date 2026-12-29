@@ -3,7 +3,7 @@ import re
 
 from bson import ObjectId
 from flask import jsonify, request
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import get_jwt_identity
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
@@ -15,6 +15,29 @@ def direct_checkout_response(db, order):
     preserve_fraud_score(db, order)
     return {'msg': 'Order processed', 'order': order,
             'risk_level': order['risk_assessment']['risk_level']}
+
+
+def cancel_payment(order_id):
+    if not ObjectId.is_valid(order_id):
+        return jsonify({'msg': 'Payment order not found.'}), 404
+    owned = {
+        '_id': ObjectId(order_id), 'user_id': get_jwt_identity(),
+        'gateway_provider': 'direct_upi',
+    }
+    orders = mongo.db.orders
+    result = orders.update_one(
+        {**owned, 'status': 'payment_pending', 'payment_status': 'pending',
+         'payment_reference': {'$in': [None, '']}},
+        {'$set': {'status': 'cancelled', 'payment_status': 'cancelled',
+                  'cancelled_at': datetime.now(timezone.utc)}},
+    )
+    if not result.modified_count:
+        order = orders.find_one(owned, {'status': 1})
+        if not order:
+            return jsonify({'msg': 'Payment order not found.'}), 404
+        if order['status'] != 'cancelled':
+            return jsonify({'msg': 'Only unpaid orders without a submitted reference can be cancelled here.'}), 409
+    return jsonify({'msg': 'Payment cancelled.'}), 200
 
 
 def submit_reference(order_id):

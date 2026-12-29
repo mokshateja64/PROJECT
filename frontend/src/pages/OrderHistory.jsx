@@ -120,7 +120,17 @@ const OrderHistory = () => {
                     </li>
                   ))}
                 </ul>
-                {order.gateway_provider === 'direct_upi' && ['pending', 'rejected'].includes(order.payment_status) && <DirectUpiPayment order={order} token={token} onSubmitted={updated => setOrders(previous => previous.map(item => item._id === updated._id ? updated : item))} />}
+                {order.gateway_provider === 'direct_upi' && ['pending', 'rejected'].includes(order.payment_status) && (
+                  <DirectUpiPayment
+                    order={order}
+                    token={token}
+                    onSubmitted={updated => setOrders(previous => previous.map(item => item._id === updated._id ? updated : item))}
+                    onCancelled={id => {
+                      setOrders(previous => previous.filter(item => item._id !== id));
+                      toast.success('Payment cancelled.');
+                    }}
+                  />
+                )}
                 {order.gateway_provider === 'razorpay' && order.payment_status === 'pending' && (
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button disabled={busyOrder !== null} onClick={() => continuePayment(order, true)} className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50">Check payment status</button>

@@ -33,7 +33,7 @@ export default function CreditCardDetails({ details, onChange, disabled }) {
       </div>
       <div className="mt-4 rounded-md border border-blue-100 bg-blue-50 p-3 text-xs text-gray-700">
         <p className="mb-2 flex items-center gap-1.5 font-semibold text-blue-800"><LockKeyhole className="h-3.5 w-3.5" /> Demo cards only</p>
-        <p>Use a test card below, any future expiry date and a three-digit CVV. Enter its billing address in the billing and shipping fields and upload matching address proof.</p>
+        <p>Use a test card below, any future expiry date and a three-digit CVV. Enter the address listed for that card in Billing Address and upload matching proof.</p>
         <dl className="mt-2 space-y-2">
           <div><dt className="font-mono font-semibold">4242 4242 4242 4242</dt><dd>123 Main St, New York, NY</dd></div>
           <div><dt className="font-mono font-semibold">5555 5555 5555 4444</dt><dd>123 Maple Road, Pune, Maharashtra 411001</dd></div>

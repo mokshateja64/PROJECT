@@ -37,11 +37,14 @@ def send_email_otp(recipient, otp, purpose):
     if not sender or (delivery_method == 'smtp' and not password):
         raise EmailDeliveryError('Email OTP delivery is unavailable. Configure the Gmail sender in the backend.')
 
-    action = 'verify your new account' if purpose == 'signup' else 'sign in to your account'
+    action = {
+        'signup': 'verify your new account',
+        'password_reset': 'reset your password',
+    }.get(purpose, 'sign in to your account')
     message = EmailMessage()
     message['From'] = sender
     message['To'] = recipient
-    message['Subject'] = 'Your account verification code'
+    message['Subject'] = 'Your password reset code' if purpose == 'password_reset' else 'Your account verification code'
     message.set_content(
         f'Your one-time code to {action} is {otp}.\n\n'
         'It expires in 5 minutes and can be used once.\n'
