@@ -1,0 +1,6 @@
+.env
+gmail_client.json
+gmail_api_token.json
+gmail_api_token.json.tmp
+client_secret*.json
+__pycache__/
